@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="SyncDeck/SyncDeck.csproj" />
+  <Project Path="SyncDeck.Tests/SyncDeck.Tests.csproj" />
+</Solution>
