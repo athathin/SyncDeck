@@ -107,6 +107,8 @@ internal sealed class Settings
     public bool Paused { get; set; }
     /// <summary>A note in the corner when files arrive from the phone.</summary>
     public bool NotifyReceived { get; set; } = true;
+    /// <summary>A note in the corner when a phone has picked up files sent from this PC.</summary>
+    public bool NotifySent { get; set; } = true;
     /// <summary>Notifications from phones (where the phone app has it turned on) show up on this PC.</summary>
     public bool ShowPhoneNotifications { get; set; } = true;
     /// <summary>A phone ringing shows here with Answer / Decline (where the phone app has call alerts on).</summary>

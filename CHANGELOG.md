@@ -3,6 +3,15 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck/releases/latest), and SyncDeck installs it by itself (Settings › Updates).
 
+## 0.2.0 (13 Dec 2026)
+
+New:
+- **Sent notifications**: when the phone picks up files you sent from the PC, a note says so ("photo.jpg is on Pixel 8
+  Pro", or "5 files are on …" for a batch). Click it to see the Sent page. Settings › Received files turns it off.
+
+Bug fixes:
+- The tray menu's highlight sits evenly inside the menu (it leaned to one side), lined up with the separators.
+
 ## 0.1.1 (13 Dec 2026)
 
 Bug fixes:

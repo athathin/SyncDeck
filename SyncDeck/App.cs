@@ -148,6 +148,7 @@ internal sealed class App : Application
         Folders.StartWatching();
         Phone.Server.Start();
         Phone.Server.Received += (phone, files) => Dispatcher.BeginInvoke(() => Arrived(phone, files));
+        Phone.Server.Delivered += (phone, files) => Dispatcher.BeginInvoke(() => Delivered(phone, files));
         Phone.Server.ClipboardText += text => Dispatcher.BeginInvoke(() => PutOnClipboard(text));
         ListenToClipboard();
         if (!_startHidden) ShowWindow();
@@ -250,6 +251,7 @@ internal sealed class App : Application
     /// <summary>A note from the tray icon (Windows shows it as a notification); a click runs <paramref name="click"/>.</summary>
     public void Note(string title, string text, Action? click = null)
     {
+        if (Toasts.Plain(title, text, click)) return;
         if (_tray is null) return;
         _balloonClick = click;
         _tray.ShowBalloonTip(5000, title, text, Forms.ToolTipIcon.None);
@@ -267,6 +269,15 @@ internal sealed class App : Application
             if (files.Count == 1) ShowInFolder(files[0]);
             else OpenFolder(Path.GetDirectoryName(files[0])!);
         });
+    }
+
+    private void Delivered(string phone, List<string> files)
+    {
+        _window?.Redraw();
+        UpdateTray();
+        if (!Store.Current.NotifySent || files.Count == 0) return;
+        var title = files.Count == 1 ? $"{Path.GetFileName(files[0])} is on {phone}" : $"{files.Count} files are on {phone}";
+        Note(title, "The phone saved them in Download/SyncDeck. Click to see what was sent.", () => ShowPage("Sent"));
     }
 
     /// <summary>Picks files in a dialog and queues them for the phone.</summary>

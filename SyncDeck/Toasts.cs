@@ -107,6 +107,31 @@ internal static class Toasts
         }
     }
 
+    /// <summary>
+    /// SyncDeck's own note (files arrived, files delivered...) as a Windows notification; a click runs <paramref name="click"/>
+    /// on the UI thread. False when notifications can't be shown here (the caller falls back to the tray balloon).
+    /// </summary>
+    public static bool Plain(string title, string text, Action? click)
+    {
+        if (_notifier is null) return false;
+        try
+        {
+            var e = System.Security.SecurityElement.Escape;
+            var doc = new WinXml.XmlDocument();
+            doc.LoadXml($"<toast><visual><binding template=\"ToastGeneric\"><text>{e(title)}</text><text>{e(text)}</text></binding></visual></toast>");
+            var toast = new WinNotes.ToastNotification(doc) { Group = "syncdeck", Tag = Guid.NewGuid().ToString("N")[..16] };
+            if (click is not null)
+                toast.Activated += (_, _) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(click);
+            _notifier.Show(toast);
+            return true;
+        }
+        catch (Exception x)
+        {
+            Log.Write(x, "Notification");
+            return false;
+        }
+    }
+
     private static void Show(string phoneId, string phoneName, Mirror.Note n)
     {
         if (_notifier is null) return;

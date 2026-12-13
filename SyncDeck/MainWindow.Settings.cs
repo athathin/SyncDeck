@@ -68,6 +68,8 @@ internal sealed partial class MainWindow
         buttons.Children.Add(open);
         var notify = Ui.Switch("Show a note when files arrive", s.NotifyReceived, v => Store.Update(x => x.NotifyReceived = v));
         notify.Margin = new Thickness(0, 14, 0, 0);
+        var notifySent = Ui.Switch("Show a note when the phone has the files you sent", s.NotifySent, v => Store.Update(x => x.NotifySent = v));
+        notifySent.Margin = new Thickness(0, 10, 0, 0);
         var menu = Ui.Switch("\"Send to phone\" in Explorer's right-click menu", s.SendToMenu, v =>
         {
             Store.Update(x => x.SendToMenu = v);
@@ -78,6 +80,7 @@ internal sealed partial class MainWindow
         received.Children.Add(folderText);
         received.Children.Add(buttons);
         received.Children.Add(notify);
+        received.Children.Add(notifySent);
         received.Children.Add(menu);
         page.Children.Add(Ui.Card("Quick send", "Files shared from the phone are saved in this folder:", received));
 

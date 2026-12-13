@@ -62,6 +62,9 @@ internal sealed class Server : IAsyncDisposable
     /// <summary>Files arrived from a phone (quick send): the window shows a note. (phone name, saved paths)</summary>
     public static event Action<string, List<string>>? Received;
 
+    /// <summary>Files sent from this PC reached a phone (quick send): a note says so. (phone name, the files' paths here)</summary>
+    public static event Action<string, List<string>>? Delivered;
+
     /// <summary>Text arrived from a phone for the clipboard (the window's thread puts it there).</summary>
     public static event Action<string>? ClipboardText;
 
@@ -227,7 +230,10 @@ internal sealed class Server : IAsyncDisposable
         });
         app.MapPost("/api/outbox/{id}/done", (HttpContext c, string id) =>
         {
+            var t = Transfers.Get(id);
+            var first = t is { Done: false };
             Transfers.Delivered(id, Caller(c).Name);
+            if (first) NoteDelivery(Caller(c).Name, t!.Path);
             return Ok(c, new { ok = true });
         });
 
@@ -672,6 +678,30 @@ internal sealed class Server : IAsyncDisposable
                 foreach (var (who, files) in batch) Received?.Invoke(who, files);
             });
             _arrivalNote.Change(3000, Timeout.Infinite);
+        }
+    }
+
+    private static readonly Dictionary<string, List<string>> Fetched = [];
+    private static Timer? _deliveryNote;
+
+    /// <summary>Like <see cref="NoteArrival"/>: the files a phone fetches in one go make one note.</summary>
+    private static void NoteDelivery(string phone, string path)
+    {
+        lock (Arrivals)
+        {
+            if (!Fetched.TryGetValue(phone, out var list)) Fetched[phone] = list = [];
+            list.Add(path);
+            _deliveryNote ??= new Timer(_ =>
+            {
+                Dictionary<string, List<string>> batch;
+                lock (Arrivals)
+                {
+                    batch = new(Fetched);
+                    Fetched.Clear();
+                }
+                foreach (var (who, files) in batch) Delivered?.Invoke(who, files);
+            });
+            _deliveryNote.Change(3000, Timeout.Infinite);
         }
     }
 
