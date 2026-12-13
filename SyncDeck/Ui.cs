@@ -151,19 +151,6 @@ internal static class Ui
             box.ContextMenu = menu;
         }));
 
-    /// <summary>A text box with a grey hint while it's empty (the theme applies Padding twice: halve what you want).</summary>
-    public static Grid HintBox(TextBox box, string hint, double hintLeft = 9)
-    {
-        var grid = new Grid();
-        var text = new TextBlock { Text = hint, Foreground = R("Muted"), FontSize = box.FontSize, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(hintLeft + 2, 0, 0, 0) };
-        grid.Children.Add(box);
-        grid.Children.Add(text);
-        void Update() => text.Visibility = box.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        box.TextChanged += (_, _) => Update();
-        Update();
-        AutomationName(box, hint);
-        return grid;
-    }
 }
 
 /// <summary>A command that runs an action (for keyboard shortcuts).</summary>

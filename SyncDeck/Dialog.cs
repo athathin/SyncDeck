@@ -83,29 +83,6 @@ internal sealed class Dialog : Window
         return answer.Length > 0 ? answer : null;
     }
 
-    /// <summary>Asks to pick one of several choices (buttons stacked full width, the first is the main one); -1 when cancelled.</summary>
-    public static int Choose(Window owner, string title, string message, params string[] choices)
-    {
-        var w = new Window { SizeToContent = SizeToContent.WidthAndHeight };
-        var panel = new StackPanel { Width = 340 };
-        panel.Children.Add(Ui.Heading(title));
-        panel.Children.Add(Ui.Muted(message, margin: new Thickness(0, 8, 0, 16)));
-        var picked = -1;
-        for (var i = 0; i < choices.Length; i++)
-        {
-            var index = i;
-            var b = new Button { Content = choices[i], Margin = new Thickness(0, 0, 0, 8), IsDefault = i == 0 };
-            if (i == 0) b.Style = Ui.S("AccentButton");
-            b.Click += (_, _) => { picked = index; w.DialogResult = true; };
-            panel.Children.Add(b);
-        }
-        var cancel = new Button { Content = "Cancel", IsCancel = true, Background = Brushes.Transparent, Foreground = Ui.R("Muted") };
-        panel.Children.Add(cancel);
-        Card(w, owner, title, panel);
-        w.ShowDialog();
-        return picked;
-    }
-
     /// <summary>Tells something, with one OK button.</summary>
     public static void Tell(Window owner, string title, string message) =>
         new Dialog(owner, title, message, "OK", null, "AccentButton").ShowDialog();

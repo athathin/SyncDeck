@@ -33,11 +33,6 @@ internal static class Bin
         lock (Gate) return Load().OrderByDescending(i => i.AtUtc).ToList();
     }
 
-    public static long TotalSize()
-    {
-        lock (Gate) return Load().Sum(i => i.Size);
-    }
-
     /// <summary>Moves a file into the bin. False when it couldn't be moved (it's then left where it is).</summary>
     public static bool Put(string fullPath, string folderName, string reason)
     {

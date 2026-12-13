@@ -46,7 +46,7 @@ internal sealed partial class MainWindow : Window
         body.Children.Add(_right);
         Content = body;
 
-        _page = Pages.Contains(Store.Current.Page) ? Store.Current.Page : "Folders";
+        _page = Pages.Contains(Store.Current.Page) && Store.Current.Page != "Settings" ? Store.Current.Page : "Folders";
         void Soon() => Dispatcher.BeginInvoke(() => { _redrawSoon.Stop(); _redrawSoon.Start(); });
         Folders.Changed += Soon;
         Bin.Changed += Soon;
@@ -72,6 +72,12 @@ internal sealed partial class MainWindow : Window
 
     public void Go(string page)
     {
+        if (page == "Settings")
+        {
+            // (the settings are a window of their own, the same in every Deck app)
+            ShowSettings();
+            return;
+        }
         _page = Pages.Contains(page) ? page : "Folders";
         Store.Update(s => s.Page = _page);
         Redraw();
@@ -90,7 +96,6 @@ internal sealed partial class MainWindow : Window
                 "Sent" => SentPage(),
                 "Bin" => BinPage(),
                 "Phones" => PhonesPage(),
-                "Settings" => SettingsPage(),
                 _ => FoldersPage()
             };
         }
@@ -114,8 +119,7 @@ internal sealed partial class MainWindow : Window
         dock.Children.Add(title);
 
         var bottom = new StackPanel { Margin = new Thickness(10, 8, 10, 12) };
-        _settingsButton = NavButton("", "Settings", () => Go("Settings"), false);
-        bottom.Children.Add(_settingsButton);
+        bottom.Children.Add(NavButton("", "Settings", () => Go("Settings"), false));
         bottom.Children.Add(Ui.Muted("SyncDeck " + App.VersionText + "  ·  only on your home Wi-Fi", 11.5, new Thickness(12, 8, 0, 0)));
         var bottomBorder = new Border { BorderBrush = Ui.R("Line"), BorderThickness = new Thickness(0, 1, 0, 0), Child = bottom };
         DockPanel.SetDock(bottomBorder, Dock.Bottom);
@@ -124,7 +128,6 @@ internal sealed partial class MainWindow : Window
         return dock;
     }
 
-    private Button? _settingsButton;
 
     private void FillNav()
     {
@@ -138,7 +141,6 @@ internal sealed partial class MainWindow : Window
         _nav.Children.Add(NavButton("", "Sent & received", () => Go("Sent"), _page == "Sent", waiting > 0 ? waiting + " waiting" : null));
         _nav.Children.Add(NavButton("", "Restore bin", () => Go("Bin"), _page == "Bin", bin > 0 ? bin.ToString() : null));
         _nav.Children.Add(NavButton("", "Phones", () => Go("Phones"), _page == "Phones", phones > 0 ? phones.ToString() : null));
-        if (_settingsButton is not null) _settingsButton.Background = _page == "Settings" ? Ui.R("Card") : Brushes.Transparent;
     }
 
     private static Button NavButton(string glyph, string label, Action click, bool current, string? count = null)
