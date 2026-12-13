@@ -277,7 +277,7 @@ internal sealed class App : Application
         UpdateTray();
         if (!Store.Current.NotifySent || files.Count == 0) return;
         var title = files.Count == 1 ? $"{Path.GetFileName(files[0])} is on {phone}" : $"{files.Count} files are on {phone}";
-        Note(title, "The phone saved them in Download/SyncDeck. Click to see what was sent.", () => ShowPage("Sent"));
+        Note(title, "Saved in Download/SyncDeck on the phone. Click to see what was sent.", () => ShowPage("Sent"));
     }
 
     /// <summary>Picks files in a dialog and queues them for the phone.</summary>
