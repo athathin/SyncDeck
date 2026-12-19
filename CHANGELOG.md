@@ -3,6 +3,12 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.3.1 (19 Dec 2026)
+
+Changed:
+- The theme changes at once: picking Dark, Light or Follow Windows in Settings › Appearance repaints every open window, the
+  title bars and the tray menu straight away, with no restart. Follow Windows also follows Windows while SyncDeck runs.
+
 ## 0.3.0 (13 Dec 2026)
 
 New:
