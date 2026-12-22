@@ -8,7 +8,7 @@ using SyncDeck.Services;
 namespace SyncDeck;
 
 /// <summary>
-/// SyncDeck's window: the pages on the left (Folders, Sent &amp; received, Restore bin, Phones, Settings), the page on the right.
+/// SyncDeck's window: the pages on the left (Folders, Calls, Photos, Sent &amp; received, Restore bin, Phones, Settings), the page on the right.
 /// Every page is drawn again from the data when something changes.
 /// </summary>
 internal sealed partial class MainWindow : Window
@@ -18,10 +18,14 @@ internal sealed partial class MainWindow : Window
     private string _page = "Folders";
     private readonly System.Windows.Threading.DispatcherTimer _redrawSoon = new() { Interval = TimeSpan.FromMilliseconds(150) };
 
-    public static readonly string[] Pages = ["Folders", "Calls", "Sent", "Bin", "Phones", "Settings"];
+    public static readonly string[] Pages = ["Folders", "Calls", "Photos", "Sent", "Bin", "Phones", "Settings"];
 
     /// <summary>The Calls page's dialler, kept between redraws (what's typed and the scroll stay).</summary>
     private readonly CallsPanel _calls = new();
+
+    /// <summary>The Photos page, kept between redraws (the scroll stays, and pictures aren't loaded again).</summary>
+    private readonly PhotosPanel _photos = new();
+    private UIElement? _photosPage;
 
     public MainWindow()
     {
@@ -58,7 +62,9 @@ internal sealed partial class MainWindow : Window
             _redrawSoon.Stop();
             if (IsVisible) Redraw();
         };
-        IsVisibleChanged += (_, _) => { if (IsVisible) Redraw(); };
+        IsVisibleChanged += (_, _) => { if (IsVisible) Redraw(); else _photos.Leave(); };
+        // minimized, the Photos page rests: no pictures in the memory, and the phone isn't kept busy
+        StateChanged += (_, _) => { if (WindowState == WindowState.Minimized) _photos.Leave(); else if (_page == "Photos") Redraw(); };
 
         void Key(Key key, Action run) => InputBindings.Add(new KeyBinding(new Command(run), key, ModifierKeys.Control));
         for (var i = 0; i < Pages.Length; i++)
@@ -86,6 +92,19 @@ internal sealed partial class MainWindow : Window
     public void Redraw()
     {
         FillNav();
+        if (_page == "Photos" && IsVisible && WindowState != WindowState.Minimized)
+        {
+            // (it follows the phone by itself: drawing the window again leaves it as it is)
+            _photosPage ??= PhotosPage();
+            if (!_right.Children.Contains(_photosPage))
+            {
+                _right.Children.Clear();
+                _right.Children.Add(_photosPage);
+            }
+            _photos.Enter();
+            return;
+        }
+        _photos.Leave();
         _right.Children.Clear();
         UIElement page;
         try
@@ -138,6 +157,7 @@ internal sealed partial class MainWindow : Window
         var phones = Phone.Phones.All().Count;
         _nav.Children.Add(NavButton("", "Folders", () => Go("Folders"), _page == "Folders", folders > 0 ? folders.ToString() : null));
         _nav.Children.Add(NavButton(TrayMenu.CallGlyph, "Calls", () => Go("Calls"), _page == "Calls"));
+        _nav.Children.Add(NavButton("\uE91B", "Photos", () => Go("Photos"), _page == "Photos"));
         _nav.Children.Add(NavButton("", "Sent & received", () => Go("Sent"), _page == "Sent", waiting > 0 ? waiting + " waiting" : null));
         _nav.Children.Add(NavButton("", "Restore bin", () => Go("Bin"), _page == "Bin", bin > 0 ? bin.ToString() : null));
         _nav.Children.Add(NavButton("", "Phones", () => Go("Phones"), _page == "Phones", phones > 0 ? phones.ToString() : null));
@@ -180,6 +200,17 @@ internal sealed partial class MainWindow : Window
         DockPanel.SetDock(title, Dock.Top);
         dock.Children.Add(title);
         dock.Children.Add(_calls);
+        return dock;
+    }
+
+    private UIElement PhotosPage()
+    {
+        var dock = new DockPanel { Margin = new Thickness(32, 24, 32, 16) };
+        var title = Ui.PageTitle("Photos");
+        title.Margin = new Thickness(0, 0, 0, 12);
+        DockPanel.SetDock(title, Dock.Top);
+        dock.Children.Add(title);
+        dock.Children.Add(_photos);
         return dock;
     }
 

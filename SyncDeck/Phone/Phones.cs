@@ -97,6 +97,7 @@ internal static class Phones
 
         Services.Hub.Wake();
         Services.Folders.ForgetPhone(id);
+        PhonePhotos.Forget(id);
         Changed?.Invoke();
     }
 

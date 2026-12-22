@@ -33,7 +33,7 @@ internal sealed partial class MainWindow
             K.Heading("This PC"),
             K.Card("Data folder", "SyncDeck's settings, the list of folders and phones, and the restore bin. Nothing goes over the internet, except the look for new versions.", null,
                 K.CardButton("Open", () => App.OpenFolder(Paths.Data))),
-            K.Card("Keys in the window", "Ctrl+1 Folders  ·  Ctrl+2 Calls  ·  Ctrl+3 Sent & received  ·  Ctrl+4 Restore bin  ·  Ctrl+5 Phones  ·  Ctrl+6 Settings  ·  Ctrl+N add a folder"));
+            K.Card("Keys in the window", "Ctrl+1 Folders  ·  Ctrl+2 Calls  ·  Ctrl+3 Photos  ·  Ctrl+4 Sent & received  ·  Ctrl+5 Restore bin  ·  Ctrl+6 Phones  ·  Ctrl+7 Settings  ·  Ctrl+N add a folder"));
     }
 
     private UIElement PhoneSettings()
@@ -63,7 +63,17 @@ internal sealed partial class MainWindow
                     Store.Update(x => x.ShowPhoneCalls = v);
                     Hub.Wake();
                 }),
-            K.Card("Calls from the PC", "The Calls page (Ctrl+2, or the tray menu) starts calls; the phone makes them.", null, K.CardButton("Open Calls", App.Current.OpenCall)));
+            K.Card("Calls from the PC", "The Calls page (Ctrl+2, or the tray menu) starts calls; the phone makes them.", null, K.CardButton("Open Calls", App.Current.OpenCall)),
+            K.Heading("Photos"),
+            K.Switch("Show this PC's pictures on the phone",
+                "The phone app's Photos page shows the photos and videos in the folder below, and can save, share or delete them (deleted ones go into the restore bin here). " +
+                "Pictures kept only in OneDrive, not on this PC, are left out.",
+                s.SharePictures, v => Store.Update(x => x.SharePictures = v)),
+            FolderCard("Pictures the phone sees", "This folder and the folders in it.", s.PicturesPath, "Change the pictures folder", () =>
+            {
+                var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Pictures the phone sees", InitialDirectory = Store.Current.PicturesPath };
+                if (dialog.ShowDialog(K.Open ?? this) == true) Store.Update(x => x.PicturesFolder = dialog.FolderName);
+            }));
     }
 
     private UIElement FileSettings()

@@ -113,6 +113,10 @@ internal sealed class Settings
     public bool ShowPhoneNotifications { get; set; } = true;
     /// <summary>A phone ringing shows here with Answer / Decline (where the phone app has call alerts on).</summary>
     public bool ShowPhoneCalls { get; set; } = true;
+    /// <summary>Paired phones may see (and open, save, remove) the pictures in <see cref="PicturesPath"/>.</summary>
+    public bool SharePictures { get; set; } = true;
+    /// <summary>The folder whose pictures phones see ("" = Windows' Pictures folder).</summary>
+    public string PicturesFolder { get; set; } = "";
     /// <summary>The page the window opens on last.</summary>
     public string Page { get; set; } = "Folders";
     /// <summary>Phones' camera backups go in a folder per phone under this one ("" = the default, see <see cref="CameraPath"/>).</summary>
@@ -122,6 +126,15 @@ internal sealed class Settings
 
     [System.Text.Json.Serialization.JsonIgnore]
     public string ReceivedPath => string.IsNullOrWhiteSpace(ReceivedFolder) ? Path.Combine(Paths.Downloads, "From phone") : ReceivedFolder;
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string PicturesPath =>
+        !string.IsNullOrWhiteSpace(PicturesFolder) ? PicturesFolder
+        : Environment.GetEnvironmentVariable("SYNCDECK_DATA") is { Length: > 0 } test ? Path.Combine(test, "pictures")
+        : WindowsPictures;
+
+    private static string WindowsPictures =>
+        Native.KnownFolder(new Guid("33E28130-4E1E-4676-835A-98395C3BC3BB")) ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
 
     /// <summary>Folders started on a phone are made here (SYNCDECK_DATA tests keep them in the data folder).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
@@ -142,7 +155,7 @@ internal sealed class Settings
             if (!string.IsNullOrWhiteSpace(CameraFolder)) return CameraFolder;
             if (Environment.GetEnvironmentVariable("SYNCDECK_DATA") is { Length: > 0 } test) return Path.Combine(test, "Phone camera");
             var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            var pictures = Native.KnownFolder(new Guid("33E28130-4E1E-4676-835A-98395C3BC3BB")) ?? Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+            var pictures = WindowsPictures;
             var cloud = new[] { "OneDrive", "Dropbox", "Google Drive" }.Any(c => pictures.Contains("\\" + c, StringComparison.OrdinalIgnoreCase));
             return cloud || pictures.Length == 0 ? Path.Combine(profile, "SyncDeck", "Phone camera") : Path.Combine(pictures, "Phone camera");
         }

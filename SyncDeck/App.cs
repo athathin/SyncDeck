@@ -184,7 +184,7 @@ internal sealed class App : Application
         var days = Store.Current.BinDays;
         Task.Run(() =>
         {
-            try { Bin.Purge(days); }
+            try { Bin.Purge(days); Phone.PhonePhotos.Purge(); }
             catch (Exception e) { Log.Write(e, "Bin purge"); }
         });
     }

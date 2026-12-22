@@ -3,6 +3,17 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.4.0 (22 Dec 2026)
+
+New:
+- Photos: the phone's photos and videos on this PC, newest first. A click opens one in Windows' own app; the right-click menu has
+  Open, Open with, Copy, Save as, Share and Delete, and photos can be dragged into other programs. Several can be selected (the tick on
+  each, Ctrl or Shift and click, Ctrl+A) to save, copy, share or delete them together. Needs the phone app's 0.3.0, with "Stay connected" on.
+- The phone app's Photos page shows this PC's pictures (Settings › Phone › Photos: turn it off, or pick another folder).
+
+Changed:
+- Ctrl+3 opens Photos; Sent & received, Restore bin, Phones and Settings moved one number up.
+
 ## 0.3.3 (22 Dec 2026)
 
 Fixed:

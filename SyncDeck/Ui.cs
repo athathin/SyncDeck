@@ -111,8 +111,8 @@ internal static class Ui
         return card;
     }
 
-    /// <summary>A menu item (with a tick on the right when it's the current choice: the theme's menus draw none).</summary>
-    public static MenuItem Item(string label, Action click, bool? current = null, string? glyph = null)
+    /// <summary>A menu item, with its keys quietly on the right (and with a tick on the right when it's the current choice: the theme's menus draw none).</summary>
+    public static MenuItem Item(string label, Action click, bool? current = null, string? glyph = null, string? keys = null)
     {
         var header = new DockPanel { MinWidth = 180 };
         if (current is not null)
@@ -121,6 +121,12 @@ internal static class Ui
             check.Margin = new Thickness(16, 0, 0, 0);
             DockPanel.SetDock(check, Dock.Right);
             header.Children.Add(check);
+        }
+        if (keys is not null)
+        {
+            var hint = new TextBlock { Text = keys, FontSize = 12, Foreground = R("Muted"), Margin = new Thickness(24, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(hint, Dock.Right);
+            header.Children.Add(hint);
         }
         if (glyph is not null)
         {

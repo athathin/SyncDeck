@@ -39,6 +39,11 @@ namespace SyncDeck.Phone;
 ///   POST   /api/notify/remove { key }   POST /api/notify/clear   (gone on the phone)
 ///   POST   /api/contacts { contacts: [{ name, numbers: [{ n, label }] }] }   the phone's contacts, for calling from the PC
 ///   POST   /api/notify/done { ids, failed }                 commands from the state (dismiss / action / reply) the phone carried out
+///   POST   /api/photos { photos: [{ id, name, s, m, t, v, d }] }   the phone's photos, while the Photos page is open
+///   GET    /api/photos/next                         → { go, asks: [{ id, kind, photo }] }   what the page wants (waits up to 25 s)
+///   PUT    /api/photos/{ask}   POST /api/photos/{ask}/failed { error }      the phone's answer
+///   GET    /api/pictures                            → { folder, cloud, items: [{ id, name, s, m, v }] }   this PC's pictures
+///   GET    /api/pictures/{id}/thumb   GET /api/pictures/{id}/file   DELETE /api/pictures/{id} (into the bin)
 /// UDP: "SyncDeck-Discover-1" on the same port is answered with the /api/info JSON.
 /// </summary>
 internal sealed class Server : IAsyncDisposable
@@ -237,6 +242,7 @@ internal sealed class Server : IAsyncDisposable
             return Ok(c, new { ok = true });
         });
 
+        MapPhotos(app);
         app.MapPost("/api/notify", NotifyFromPhone);
         app.MapPost("/api/notify/remove", async (HttpContext c) =>
         {
@@ -263,6 +269,96 @@ internal sealed class Server : IAsyncDisposable
             if (await Body<IdsBody>(c) is { Ids: { } ids } body) Mirror.Done(Caller(c).Id, ids, body.Failed);
             await Ok(c, new { ok = true });
         });
+    }
+
+    private void MapPhotos(WebApplication app)
+    {
+        // the phone's photos, for the Photos page here
+        app.MapPost("/api/photos", async (HttpContext c) =>
+        {
+            if (await Body<PhotosBody>(c) is not { Photos: { } photos })
+            {
+                await Fail(c, 400, "No photos.");
+                return;
+            }
+            PhonePhotos.Replace(Caller(c).Id, photos);
+            await Ok(c, new { ok = true });
+        });
+        app.MapGet("/api/photos/next", async (HttpContext c) =>
+        {
+            using var gone = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, c.RequestAborted);
+            try
+            {
+                var (asks, go) = await PhonePhotos.Next(Caller(c).Id, gone.Token);
+                await Ok(c, new { go, asks });
+            }
+            catch (OperationCanceledException) { if (_stop.IsCancellationRequested) c.Abort(); }
+        });
+        app.MapPut("/api/photos/{ask}", async (HttpContext c, string ask) =>
+        {
+            if (await PhonePhotos.Answer(Caller(c).Id, ask, c.Request.Body, c.Request.ContentLength, c.RequestAborted)) await Ok(c, new { ok = true });
+            else await Fail(c, 410, "The PC doesn't need that any more.");
+        });
+        app.MapPost("/api/photos/{ask}/failed", async (HttpContext c, string ask) =>
+        {
+            PhonePhotos.Failed(Caller(c).Id, ask, (await Body<ErrorBody>(c))?.Error);
+            await Ok(c, new { ok = true });
+        });
+
+        // this PC's pictures, for the Photos page on the phone
+        app.MapGet("/api/pictures", async (HttpContext c) =>
+        {
+            if (!await Shared(c)) return;
+            var (items, cloud) = await Task.Run(Pictures.All);
+            await Ok(c, new { folder = Store.Current.PicturesPath, cloud, items });
+        });
+        app.MapGet("/api/pictures/{id}/thumb", async (HttpContext c, string id) =>
+        {
+            if (await Picture(c, id) is not { } path) return;
+            if (await Pictures.Thumb(path) is not { } jpeg)
+            {
+                await Fail(c, 404, "Windows has no small picture of that file.");
+                return;
+            }
+            c.Response.ContentType = "image/jpeg";
+            c.Response.ContentLength = jpeg.Length;
+            await c.Response.Body.WriteAsync(jpeg, c.RequestAborted);
+        });
+        app.MapGet("/api/pictures/{id}/file", async (HttpContext c, string id) =>
+        {
+            if (await Picture(c, id) is not { } path) return;
+            await Results.File(path, "application/octet-stream", enableRangeProcessing: true).ExecuteAsync(c);
+        });
+        app.MapDelete("/api/pictures/{id}", async (HttpContext c, string id) =>
+        {
+            if (await Picture(c, id) is not { } path) return;
+            if (!await Task.Run(() => Bin.Put(path, "Pictures", "Removed on " + Caller(c).Name)))
+            {
+                await Fail(c, 423, "The file is open in another program on the PC.");
+                return;
+            }
+            Pictures.Forget();
+            await Ok(c, new { ok = true });
+        });
+    }
+
+    private sealed record PhotosBody(List<PhonePhotos.Photo>? Photos);
+    private sealed record ErrorBody(string? Error);
+
+    /// <summary>Whether phones may see this PC's pictures; when not, the phone was told.</summary>
+    private static async Task<bool> Shared(HttpContext c)
+    {
+        if (Store.Current.SharePictures) return true;
+        await Fail(c, 403, "The PC isn't showing its pictures: turn on \"Show this PC's pictures on the phone\" in SyncDeck's Settings there.");
+        return false;
+    }
+
+    private static async Task<string?> Picture(HttpContext c, string id)
+    {
+        if (!await Shared(c)) return null;
+        if (await Task.Run(() => Pictures.Find(id)) is { } path) return path;
+        await Fail(c, 404, "That picture isn't on the PC any more.");
+        return null;
     }
 
     private static object Info() => new

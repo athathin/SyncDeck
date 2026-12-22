@@ -27,7 +27,7 @@ internal static class Mirror
 
     /// <summary>
     /// What the phone should do: "dismiss" a notification, "action" (press button Action), "reply" (Text into button Action);
-    /// for a ringing call "answer", "decline" or "text" (decline, then send Text); "dial" calls the number in Text.
+    /// for a ringing call "answer", "decline" or "text" (decline, then send Text); "dial" calls the number in Text; "photos" starts sending photos.
     /// </summary>
     public sealed record Command(string Id, string Kind, string Key, int Action, string? Text);
 
@@ -36,6 +36,8 @@ internal static class Mirror
     {
         public const string Dismiss = "dismiss", Action = "action", Reply = "reply";
         public const string Answer = "answer", Decline = "decline", Text = "text", Dial = "dial";
+        /// <summary>The Photos page is open: send the photos and keep asking what's wanted (<see cref="PhonePhotos"/>).</summary>
+        public const string Photos = "photos";
 
         /// <summary>About a ringing call: the same one asked twice is one too many.</summary>
         public static bool IsCall(string kind) => kind is Answer or Decline or Text;
@@ -48,6 +50,7 @@ internal static class Mirror
     private static TimeSpan Life(string kind) => kind switch
     {
         Do.Dial => TimeSpan.FromSeconds(20),
+        Do.Photos => TimeSpan.FromSeconds(30),
         Do.Answer or Do.Decline or Do.Text => TimeSpan.FromSeconds(45),
         _ => TimeSpan.FromMinutes(2)
     };
@@ -134,7 +137,7 @@ internal static class Mirror
         lock (Gate)
         {
             if (!Pending.TryGetValue(phoneId, out var list)) Pending[phoneId] = list = [];
-            if ((kind == Do.Dismiss || Do.IsCall(kind)) && list.Any(x => x.C.Kind == kind && x.C.Key == key)) return null;
+            if ((kind is Do.Dismiss or Do.Photos || Do.IsCall(kind)) && list.Any(x => x.C.Kind == kind && x.C.Key == key)) return null;
             list.Add((command, DateTime.UtcNow + Life(kind)));
         }
         Hub.Wake();
