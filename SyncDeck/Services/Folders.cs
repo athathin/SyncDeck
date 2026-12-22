@@ -199,12 +199,25 @@ internal static class Folders
         Hub.Wake();
     }
 
+    /// <summary>Told by each listing whether the folder is there: one that came back (a drive plugged in) is watched again.</summary>
+    public static void Found(string id, bool there)
+    {
+        lock (Gate)
+        {
+            if (!there) Unwatch(id);
+            else if (!Watchers.ContainsKey(id) && Load().FirstOrDefault(f => f.Id == id) is { } f) Watch(f);
+        }
+    }
+
     private static void Watch(SyncFolder f)
     {
         Unwatch(f.Id);
         try
         {
-            Directory.CreateDirectory(f.Path);
+            // A folder that was moved or renamed is not made again: an empty one in its place would look like every file in it
+            // was removed, and the phone would remove them too. (Phone → PC never removes anything on the phone.)
+            if (f.Direction == Services.Direction.ToPc) Directory.CreateDirectory(f.Path);
+            else if (!Directory.Exists(f.Path)) return;
             var w = new FileSystemWatcher(f.Path)
             {
                 IncludeSubdirectories = true,

@@ -3,6 +3,15 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.3.3 (22 Dec 2026)
+
+Fixed:
+- A synced folder that was moved or renamed on the PC, or that can't be read, is no longer taken for an emptied one, which
+  removed its files on the phone too. Nothing is removed any more, and the phone says what's wrong. (Get the phone app's
+  0.2.1 too: it has its half of this.)
+- An update whose download stalls no longer keeps SyncDeck from opening: after 30 seconds without any data it gives up, SyncDeck starts
+  as it is, and the update is tried again later.
+
 ## 0.3.2 (19 Dec 2026)
 
 Fixed:

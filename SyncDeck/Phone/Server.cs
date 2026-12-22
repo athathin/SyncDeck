@@ -26,7 +26,7 @@ namespace SyncDeck.Phone;
 ///   GET    /api/state[?wait=rev]                    → folders, clipboard, files waiting (with wait: when something moves, or 50 s)
 ///   POST   /api/folders { name, direction, kind }   → a new folder (made under the user's folders)
 ///   POST   /api/folders/{id} { direction?, mirrorDeletes? }    DELETE /api/folders/{id} (the files stay)
-///   GET    /api/folders/{id}/list                   → { rev, entries: [{ p, s, m }] }
+///   GET    /api/folders/{id}/list                   → { rev, path, entries: [{ p, s, m }], unread: [p] }
 ///   GET    /api/folders/{id}/file?p=                → the file (ranges work), X-Mtime
 ///   GET    /api/folders/{id}/hash?p=                → { sha256 }   (to tell same-size files apart without copying them)
 ///   PUT    /api/folders/{id}/file?p=&amp;m=&amp;expect=    → { s, m }   (409 when the PC's file isn't what the phone expected)
@@ -432,15 +432,25 @@ internal sealed class Server : IAsyncDisposable
             await Fail(c, 404, "That folder isn't synced on the PC any more.");
             return;
         }
-        if (!Directory.Exists(f.Path))
+        var there = Directory.Exists(f.Path);
+        Folders.Found(id, there);
+        if (!there)
         {
-            await Fail(c, 409, $"The folder {f.Path} isn't there on the PC (was it moved, or is its drive unplugged?).");
+            await Fail(c, 409, Missing(f));
             return;
         }
         var rev = Folders.Revision(id).ToString("x");
-        var entries = await Task.Run(() => Tree.List(f.Path));
-        await Ok(c, new { rev, entries });
+        var unread = new List<string>();
+        var entries = await Task.Run(() => Tree.List(f.Path, unread));
+        if (unread.Contains(""))
+        {
+            await Fail(c, 423, $"The PC couldn't read the folder {f.Path}.");
+            return;
+        }
+        await Ok(c, new { rev, path = f.Path, entries, unread });
     }
+
+    private static string Missing(SyncFolder f) => $"The folder {f.Path} isn't there on the PC (was it moved, or is its drive unplugged?).";
 
     /// <summary>The folder and the PC path of ?p=, or an answer already sent.</summary>
     private static async Task<(SyncFolder F, string Full, string Rel)?> Target(HttpContext c, string id)
@@ -448,6 +458,12 @@ internal sealed class Server : IAsyncDisposable
         if (Folders.Get(id) is not { } f)
         {
             await Fail(c, 404, "That folder isn't synced on the PC any more.");
+            return null;
+        }
+        // (a file saved now would make the folder again, nearly empty: the next sync would take the rest as removed)
+        if (!Directory.Exists(f.Path))
+        {
+            await Fail(c, 409, Missing(f));
             return null;
         }
         var rel = c.Request.Query["p"].ToString();

@@ -39,21 +39,32 @@ internal static class Tree
 
     public static DateTime FromMs(long ms) => DateTimeOffset.FromUnixTimeMilliseconds(ms).UtcDateTime;
 
-    /// <summary>Every file under <paramref name="root"/> (not following links, skipping system and temporary files).</summary>
-    public static List<Entry> List(string root)
+    /// <summary>
+    /// Every file under <paramref name="root"/> (not following links, skipping system and temporary files). Folders that couldn't
+    /// be read go in <paramref name="unread"/> ("" for the root itself): their files are unknown, not gone.
+    /// </summary>
+    public static List<Entry> List(string root, List<string>? unread = null)
     {
         var found = new List<Entry>();
         var top = new DirectoryInfo(root);
-        if (!top.Exists) return found;
+        if (!top.Exists)
+        {
+            unread?.Add("");
+            return found;
+        }
         var pending = new Stack<(DirectoryInfo Dir, string Rel)>();
         pending.Push((top, ""));
-        var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = FileAttributes.System | FileAttributes.ReparsePoint, RecurseSubdirectories = false };
+        var options = new EnumerationOptions { IgnoreInaccessible = false, AttributesToSkip = FileAttributes.System | FileAttributes.ReparsePoint, RecurseSubdirectories = false };
         while (pending.Count > 0)
         {
             var (dir, rel) = pending.Pop();
             IEnumerable<FileSystemInfo> items;
             try { items = dir.EnumerateFileSystemInfos("*", options).ToList(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                unread?.Add(rel);
+                continue;
+            }
             foreach (var item in items)
             {
                 var path = rel.Length == 0 ? item.Name : rel + "/" + item.Name;
