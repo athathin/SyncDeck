@@ -3,6 +3,11 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.4.1 (23 Dec 2026)
+
+New:
+- Settings › System › Shortcuts: switches that put SyncDeck on the desktop and in the Start menu, or take it away again.
+
 ## 0.4.0 (22 Dec 2026)
 
 New:
