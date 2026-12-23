@@ -11,7 +11,7 @@ using QRCoder;
 namespace SyncDeck;
 
 /// <summary>
-/// "Pair a phone" (the Phones page): a QR code for SyncDeck's phone app to scan, and a six-digit code to type when
+/// "Pair a phone" (Settings › Phone): a QR code for SyncDeck's phone app to scan, and a six-digit code to type when
 /// scanning isn't possible. Pairing only works while this is open, five minutes at most. A <see cref="Dialog"/>-style card.
 /// </summary>
 internal sealed class PairPhoneWindow : Window

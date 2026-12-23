@@ -3,6 +3,16 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.4.2 (23 Dec 2026)
+
+Changed:
+- Pairing a phone and the list of paired phones are now in Settings › Phone; the separate Phones page is gone (Ctrl+6 opens Settings).
+
+Fixed:
+- Photos no longer says "Pair your phone first" when a phone is paired: it did after leaving the page and coming back, and after
+  pairing a phone again, until SyncDeck was restarted.
+- Coming back to Photos within a few seconds connects to the phone at once.
+
 ## 0.4.1 (23 Dec 2026)
 
 New:

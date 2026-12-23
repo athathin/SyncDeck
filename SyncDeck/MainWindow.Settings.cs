@@ -5,7 +5,7 @@ using K = DeckUpdates.SettingsKit;
 
 namespace SyncDeck;
 
-/// <summary>Settings sections: General (start, syncing, restore bin), Phone (clipboard, notifications, calls) and Files (quick send, camera backup).</summary>
+/// <summary>Settings sections: General (start, syncing, restore bin), Phone (pairing, clipboard, notifications, calls) and Files (quick send, camera backup).</summary>
 internal sealed partial class MainWindow
 {
     private static readonly int[] BinChoices = [7, 14, 30, 60, 90];
@@ -33,14 +33,16 @@ internal sealed partial class MainWindow
             K.Heading("This PC"),
             K.Card("Data folder", "SyncDeck's settings, the list of folders and phones, and the restore bin. Nothing goes over the internet, except the look for new versions.", null,
                 K.CardButton("Open", () => App.OpenFolder(Paths.Data))),
-            K.Card("Keys in the window", "Ctrl+1 Folders  ·  Ctrl+2 Calls  ·  Ctrl+3 Photos  ·  Ctrl+4 Sent & received  ·  Ctrl+5 Restore bin  ·  Ctrl+6 Phones  ·  Ctrl+7 Settings  ·  Ctrl+N add a folder"));
+            K.Card("Keys in the window", "Ctrl+1 Folders  ·  Ctrl+2 Calls  ·  Ctrl+3 Photos  ·  Ctrl+4 Sent & received  ·  Ctrl+5 Restore bin  ·  Ctrl+6 Settings  ·  Ctrl+N add a folder"));
     }
 
     private UIElement PhoneSettings()
     {
         var s = Store.Current;
         return K.Stack(
-            K.Heading("Clipboard", first: true),
+            K.Heading("Paired phones", first: true),
+            PairedPhones(),
+            K.Heading("Clipboard"),
             K.Switch("Share the clipboard with the phone",
                 "Text you copy here can be pasted on the phone, and text sent from the phone (its \"Send clipboard\" tile, button or Share) lands on this PC's clipboard. " +
                 "Only text. What password managers mark as private never leaves this PC. On the phone, text from the PC arrives while the app is open or \"Stay connected\" is on.",
@@ -74,6 +76,43 @@ internal sealed partial class MainWindow
                 var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Pictures the phone sees", InitialDirectory = Store.Current.PicturesPath };
                 if (dialog.ShowDialog(K.Open ?? this) == true) Store.Update(x => x.PicturesFolder = dialog.FolderName);
             }));
+    }
+
+    /// <summary>The paired phones and "Pair a phone"; follows the phones by itself while it's shown.</summary>
+    private StackPanel PairedPhones()
+    {
+        var panel = new StackPanel();
+        void Fill()
+        {
+            panel.Children.Clear();
+            if (!Phone.Server.Running)
+                panel.Children.Add(K.Card("The phone connection couldn't start", $"Another program may be using port {Phone.Protocol.Port}. Restart SyncDeck to try again."));
+            var phones = Phone.Phones.All();
+            foreach (var p in phones)
+            {
+                var remove = K.CardButton("Remove", () =>
+                {
+                    if (!Dialog.Confirm(K.Open ?? this, "Remove this phone?", $"{p.Name} won't be able to sync, send or receive until it's paired again. Files already on it stay there.", "Remove")) return;
+                    Phone.Phones.Remove(p.Id);
+                    Phone.Contacts.Forget(p.Id);
+                }, danger: true);
+                Ui.AutomationName(remove, "Remove phone " + p.Name);
+                var seen = p.LastSeenUtc is { } at ? "last seen " + Text.Ago(at) : "not seen yet";
+                panel.Children.Add(K.Card(p.Name, $"Paired {p.PairedUtc.ToLocalTime():d MMM yyyy}  ·  {seen}", null, remove));
+            }
+            var pair = new Button { Content = "Pair a phone", Style = Ui.S("AccentButton") };
+            Ui.AutomationName(pair, "Pair a phone");
+            pair.Click += (_, _) => PairPhone();
+            panel.Children.Add(K.Card(phones.Count == 0 ? "No phone is paired yet" : "Pair another phone",
+                "Install SyncDeck on the phone (the APK is in Apps\\Android\\SyncDeck.apk), open it and scan the code shown by Pair a phone. " +
+                "The connection is encrypted, works only on your home network, and the phone only talks to this PC. The first time, Windows may ask whether SyncDeck may use the network: allow it on private networks.",
+                null, pair));
+        }
+        void Changed() => panel.Dispatcher.BeginInvoke(Fill);
+        panel.Loaded += (_, _) => { Phone.Phones.Changed -= Changed; Phone.Phones.Changed += Changed; };
+        panel.Unloaded += (_, _) => Phone.Phones.Changed -= Changed;
+        Fill();
+        return panel;
     }
 
     private UIElement FileSettings()

@@ -36,6 +36,8 @@ internal sealed class PhotosPanel : DockPanel
 
     private List<Phones.Phone> _phones = [];
     private Phones.Phone? _phone;
+    /// <summary>The list of phones is being filled in: what it selects meanwhile isn't the user's choice.</summary>
+    private bool _filling;
     private List<Photo> _photos = [];
     /// <summary>Where the arrow keys are.</summary>
     private Photo? _picked;
@@ -67,7 +69,7 @@ internal sealed class PhotosPanel : DockPanel
         Children.Add(_about);
         SetDock(_which, Dock.Top);
         Ui.AutomationName(_which, "Phone");
-        _which.SelectionChanged += (_, _) => { if (_which.SelectedIndex >= 0 && _which.SelectedIndex < _phones.Count) Use(_phones[_which.SelectedIndex]); };
+        _which.SelectionChanged += (_, _) => { if (!_filling && _which.SelectedIndex >= 0 && _which.SelectedIndex < _phones.Count) Use(_phones[_which.SelectedIndex]); };
         Children.Add(_which);
         _bar = Bar();
         SetDock(_bar, Dock.Top);
@@ -111,13 +113,18 @@ internal sealed class PhotosPanel : DockPanel
         if (_open && phones.Select(p => p.Id).SequenceEqual(_phones.Select(p => p.Id))) return;
         var first = !_open;
         _open = true;
+        // a phone paired while this page has been around is the one to show; else the one shown last
+        var use = (_phones.Count > 0 ? phones.FirstOrDefault(p => _phones.All(o => o.Id != p.Id)) : null)
+                  ?? phones.FirstOrDefault(p => p.Id == _phone?.Id) ?? phones.FirstOrDefault();
         _phones = phones;
         _which.Visibility = phones.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
-        var use = phones.FirstOrDefault(p => p.Id == _phone?.Id) ?? phones.FirstOrDefault();
+        _filling = true;
         _which.ItemsSource = phones.Select(p => p.Name).ToList();
+        _which.SelectedIndex = use is null ? -1 : phones.IndexOf(use);
+        _filling = false;
+        // (not left to SelectionChanged: a phone with the same name as before doesn't count as a change)
         _phone = null;
-        if (use is null) Use(null);
-        else _which.SelectedIndex = phones.IndexOf(use);   // (this calls Use)
+        Use(use);
         _check.Start();
         if (first) Dispatcher.BeginInvoke(() => Focus(), DispatcherPriority.Input);
     }
@@ -171,7 +178,7 @@ internal sealed class PhotosPanel : DockPanel
         if (!_open) return;
         if (_phone is null)
         {
-            _about.Text = "Pair your phone first (Phones › Pair a phone): its photos show up here.";
+            _about.Text = "Pair your phone first (Settings › Phone › Pair a phone): its photos show up here.";
             return;
         }
         var count = _photos.Count(p => !p.V);

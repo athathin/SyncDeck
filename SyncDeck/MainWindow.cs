@@ -8,7 +8,7 @@ using SyncDeck.Services;
 namespace SyncDeck;
 
 /// <summary>
-/// SyncDeck's window: the pages on the left (Folders, Calls, Photos, Sent &amp; received, Restore bin, Phones, Settings), the page on the right.
+/// SyncDeck's window: the pages on the left (Folders, Calls, Photos, Sent &amp; received, Restore bin, Settings), the page on the right.
 /// Every page is drawn again from the data when something changes.
 /// </summary>
 internal sealed partial class MainWindow : Window
@@ -18,7 +18,7 @@ internal sealed partial class MainWindow : Window
     private string _page = "Folders";
     private readonly System.Windows.Threading.DispatcherTimer _redrawSoon = new() { Interval = TimeSpan.FromMilliseconds(150) };
 
-    public static readonly string[] Pages = ["Folders", "Calls", "Photos", "Sent", "Bin", "Phones", "Settings"];
+    public static readonly string[] Pages = ["Folders", "Calls", "Photos", "Sent", "Bin", "Settings"];
 
     /// <summary>The Calls page's dialler, kept between redraws (what's typed and the scroll stay).</summary>
     private readonly CallsPanel _calls = new();
@@ -114,7 +114,6 @@ internal sealed partial class MainWindow : Window
                 "Calls" => CallsPage(),
                 "Sent" => SentPage(),
                 "Bin" => BinPage(),
-                "Phones" => PhonesPage(),
                 _ => FoldersPage()
             };
         }
@@ -154,13 +153,11 @@ internal sealed partial class MainWindow : Window
         var folders = Folders.All().Count;
         var waiting = Transfers.Waiting().Count;
         var bin = Bin.All().Count;
-        var phones = Phone.Phones.All().Count;
         _nav.Children.Add(NavButton("", "Folders", () => Go("Folders"), _page == "Folders", folders > 0 ? folders.ToString() : null));
         _nav.Children.Add(NavButton(TrayMenu.CallGlyph, "Calls", () => Go("Calls"), _page == "Calls"));
         _nav.Children.Add(NavButton("\uE91B", "Photos", () => Go("Photos"), _page == "Photos"));
         _nav.Children.Add(NavButton("", "Sent & received", () => Go("Sent"), _page == "Sent", waiting > 0 ? waiting + " waiting" : null));
         _nav.Children.Add(NavButton("", "Restore bin", () => Go("Bin"), _page == "Bin", bin > 0 ? bin.ToString() : null));
-        _nav.Children.Add(NavButton("", "Phones", () => Go("Phones"), _page == "Phones", phones > 0 ? phones.ToString() : null));
     }
 
     private static Button NavButton(string glyph, string label, Action click, bool current, string? count = null)

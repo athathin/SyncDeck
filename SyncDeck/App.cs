@@ -296,7 +296,7 @@ internal sealed class App : Application
         _window?.Redraw();
         var phones = Phone.Phones.All();
         var text = phones.Count == 0
-            ? "No phone is paired yet: open SyncDeck › Phones to pair one."
+            ? "No phone is paired yet: pair one in Settings › Phone."
             : "It picks them up the next time it's on the home Wi-Fi (at once when SyncDeck is open there or \"Stay connected\" is on).";
         Note(n == 1 ? "1 file waiting for the phone" : $"{n} files waiting for the phone", text, () => ShowPage("Sent"));
     }

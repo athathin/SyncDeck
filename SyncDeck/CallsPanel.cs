@@ -122,7 +122,7 @@ internal sealed class CallsPanel : DockPanel
         _phone = phone;
         _contacts = contacts;
         _about.Text = _phone is null
-            ? "Pair your phone first (Phones › Pair a phone): calls are made by the phone."
+            ? "Pair your phone first (Settings › Phone › Pair a phone): calls are made by the phone."
             : _contacts.Count > 0
                 ? $"Calls go out from {_phone.Name}: talk on the phone or its earbuds. {_contacts.Count} contacts. Type a name or a number, Enter calls."
                 : $"Calls go out from {_phone.Name}. Type a number. To find people by name, turn on \"Calls on the PC\" in the phone app (it sends its contacts here).";

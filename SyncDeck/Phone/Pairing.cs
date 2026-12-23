@@ -62,7 +62,7 @@ internal static class Pairing
         lock (Gate)
         {
             if (_secret is null || _code is null || DateTime.UtcNow >= _untilUtc)
-                error = "Pairing isn't open on the PC. In SyncDeck on the PC: Phones › Pair a phone.";
+                error = "Pairing isn't open on the PC. In SyncDeck on the PC: Settings › Phone › Pair a phone.";
             else if (Protocol.SameSecret(secret, _secret) || Protocol.SameSecret(code, _code))
             {
                 token = Phones.Add(name);

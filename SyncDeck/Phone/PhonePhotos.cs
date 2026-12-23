@@ -173,6 +173,7 @@ internal static partial class PhonePhotos
     /// <summary>What the phone should do next: waits up to 25 s for something. Go = false: nobody is looking any more, stop asking.</summary>
     public static async Task<(List<Ask> Asks, bool Go)> Next(string phone, CancellationToken gone)
     {
+        var rests = false;   // told to stop: it isn't listening any more, so the page asks it anew when it's back
         lock (Gate) Polls[phone] = (Polls.GetValueOrDefault(phone).Now + 1, Environment.TickCount64);
         try
         {
@@ -191,7 +192,11 @@ internal static partial class PhonePhotos
                         Interlocked.Exchange(ref w.Moved, Environment.TickCount64);
                     }
                     if (next.Count > 0) return (next.Select(w => w.Ask).ToList(), true);
-                    if (_open != phone && !Asks.Any(w => w.Phone == phone)) return ([], false);
+                    if (_open != phone && !Asks.Any(w => w.Phone == phone))
+                    {
+                        rests = true;
+                        return ([], false);
+                    }
                 }
                 var left = until - Environment.TickCount64;
                 if (left <= 0) return ([], true);
@@ -201,7 +206,7 @@ internal static partial class PhonePhotos
         }
         finally
         {
-            lock (Gate) Polls[phone] = (Polls[phone].Now - 1, Environment.TickCount64);
+            lock (Gate) Polls[phone] = (Polls[phone].Now - 1, rests ? long.MinValue / 2 : Environment.TickCount64);
         }
     }
 

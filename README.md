@@ -23,7 +23,7 @@ SyncDeck keeps folders the same on your PC and your Android phone over your home
 | :-- | :-- |
 | **Folders**<br>Pick a folder on the PC and the phone keeps a copy of it, both ways or one way. | <a href="docs/screenshots/folders.png"><img src="docs/screenshots/folders.png" width="460" alt="Folders"></a> |
 | **Calls**<br>Calls from the PC through the phone, and calls ringing on the PC. | <a href="docs/screenshots/calls.png"><img src="docs/screenshots/calls.png" width="460" alt="Calls"></a> |
-| **Phones**<br>Pair a phone with a code; only paired phones can talk to SyncDeck. | <a href="docs/screenshots/phones.png"><img src="docs/screenshots/phones.png" width="460" alt="Phones"></a> |
+| **Pairing**<br>Pair a phone with a code in Settings › Phone; only paired phones can talk to SyncDeck. | <a href="docs/screenshots/phones.png"><img src="docs/screenshots/phones.png" width="460" alt="Pairing a phone"></a> |
 | **Settings**<br>Syncing, the clipboard, phone notifications and calls, and the Updates card. | <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" width="460" alt="Settings"></a> |
 
 ## Everything it does

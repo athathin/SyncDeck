@@ -5,7 +5,7 @@ using SyncDeck.Services;
 
 namespace SyncDeck;
 
-/// <summary>The pages: Folders, Sent &amp; received, Restore bin, Phones.</summary>
+/// <summary>The pages: Folders, Sent &amp; received, Restore bin.</summary>
 internal sealed partial class MainWindow
 {
     // ---------- folders ----------
@@ -261,44 +261,9 @@ internal sealed partial class MainWindow
         return Page("Restore bin", page, empty);
     }
 
-    // ---------- phones ----------
-
-    private UIElement PhonesPage()
-    {
-        var page = new StackPanel { MaxWidth = 760 };
-        var panel = new StackPanel();
-        var phones = Phone.Phones.All();
-        if (!Phone.Server.Running)
-            panel.Children.Add(new TextBlock { Text = "The phone connection couldn't start: another program may be using port " + Phone.Protocol.Port + ".", Foreground = Ui.R("Danger"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
-        foreach (var p in phones)
-        {
-            var remove = Ui.SmallButton("Remove", "Remove phone " + p.Name);
-            var id = p.Id;
-            var name = p.Name;
-            remove.Click += (_, _) =>
-            {
-                if (!Dialog.Confirm(this, "Remove this phone?", $"{name} won't be able to sync, send or receive until it's paired again. Files already on it stay there.", "Remove")) return;
-                Phone.Phones.Remove(id);
-                Phone.Contacts.Forget(id);
-            };
-            var seen = p.LastSeenUtc is { } s ? "last seen " + Text.Ago(s) : "not seen yet";
-            panel.Children.Add(Row("", p.Name, $"Paired {p.PairedUtc.ToLocalTime():d MMM yyyy}  ·  {seen}", null, remove));
-        }
-        if (phones.Count == 0) panel.Children.Add(Ui.Muted("No phone is paired yet.", 13, new Thickness(0, 0, 0, 8)));
-        var pair = new Button { Content = "Pair a phone", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 0), Style = Ui.S("AccentButton") };
-        Ui.AutomationName(pair, "Pair a phone");
-        pair.Click += (_, _) => PairPhone();
-        panel.Children.Add(pair);
-        page.Children.Add(Ui.Card("Paired phones",
-            "Install SyncDeck on the phone (the APK is in Apps\\Android\\SyncDeck.apk), open it and scan the code shown by Pair a phone. " +
-            "The connection is encrypted, works only on your home network, and the phone only talks to this PC. The first time, Windows may ask whether SyncDeck may use the network: allow it on private networks.",
-            panel));
-        return Page("Phones", page);
-    }
-
     private void PairPhone()
     {
-        new PairPhoneWindow(this).ShowDialog();
+        new PairPhoneWindow(DeckUpdates.SettingsKit.Open ?? this).ShowDialog();
         Redraw();
     }
 }
