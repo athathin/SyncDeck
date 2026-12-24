@@ -58,7 +58,7 @@ cd SyncDeck
 dotnet publish SyncDeck/SyncDeck.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o out
 ```
 
-Every push to `main` that changes `<Version>` in `SyncDeck/SyncDeck.csproj` builds a release (`.github/workflows/release.yml`), with that version's section of [CHANGELOG.md](CHANGELOG.md) as its notes.
+Releases are built and signed on the developer's PC. The app only installs an update with that signature (`<file>.sig`, checked in `Signing.cs`), whoever put it on GitHub.
 
 ## The Deck apps
 
