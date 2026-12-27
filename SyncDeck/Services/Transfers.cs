@@ -162,7 +162,7 @@ internal static class Transfers
     private static List<Transfer> Load()
     {
         if (_all is not null) return _all;
-        try { _all = File.Exists(Paths.Transfers) ? JsonSerializer.Deserialize<List<Transfer>>(File.ReadAllText(Paths.Transfers)) : null; }
+        try { _all = File.Exists(Paths.Transfers) ? DeckUpdates.SafeFile.Load(Paths.Transfers, f => JsonSerializer.Deserialize<List<Transfer>>(File.ReadAllText(f))) : null; }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { Log.Write(e, "Transfers"); }
         return _all ??= [];
     }

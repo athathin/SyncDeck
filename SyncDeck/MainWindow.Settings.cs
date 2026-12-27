@@ -95,6 +95,7 @@ internal sealed partial class MainWindow
                     if (!Dialog.Confirm(K.Open ?? this, "Remove this phone?", $"{p.Name} won't be able to sync, send or receive until it's paired again. Files already on it stay there.", "Remove")) return;
                     Phone.Phones.Remove(p.Id);
                     Phone.Contacts.Forget(p.Id);
+                    Phone.Status.Forget(p.Id);
                 }, danger: true);
                 Ui.AutomationName(remove, "Remove phone " + p.Name);
                 var seen = p.LastSeenUtc is { } at ? "last seen " + Text.Ago(at) : "not seen yet";

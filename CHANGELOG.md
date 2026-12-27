@@ -3,6 +3,24 @@
 What changed in each version of SyncDeck. The newest version is always on the
 [releases page](https://github.com/athathin/SyncDeck/releases/latest), and SyncDeck installs it by itself (Settings › System).
 
+## 0.4.9 (27 Dec 2026)
+
+New:
+- Folders and "Show in folder" open in the program you use for folders, if that isn't File Explorer.
+- Other programs on this PC, such as BarDeck, can show the phone's last calls (with SyncDeck for Android 0.3.10). They are not kept: the phone sends them when it connects.
+- Other programs on this PC can press the buttons of the phone's notifications, such as "Mark as read": `SyncDeck.exe --press <tag> <button>`.
+- When a button would open an app and the phone doesn't allow that, SyncDeck says what to turn on (with SyncDeck for Android 0.3.10).
+- Other programs on this PC can reply to the phone's messages: `SyncDeck.exe --reply <tag> <text>`. The notification itself says whether it takes
+  a reply, and whether it is a missed call and from which number (with SyncDeck for Android 0.3.10).
+- `status.json` also tells about a call in progress and since when (with SyncDeck for Android 0.3.10), and `--decline` hangs it up.
+- Other programs on this PC can show the phone: `status.json` in SyncDeck's data folder says which phone is connected, its battery (with
+  SyncDeck for Android 0.3.10) and who is calling. It is there only while SyncDeck runs.
+- `SyncDeck.exe --dial <number>`, `--answer` and `--decline` call from the phone and answer the call coming in.
+
+Fixed:
+- A settings or data file that another program holds open for a moment no longer makes SyncDeck start empty, and a damaged one is kept as a copy.
+- The phone could hear of a change up to 25 seconds late.
+
 ## 0.4.3 (24 Dec 2026)
 
 Security:

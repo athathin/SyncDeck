@@ -116,7 +116,7 @@ internal static class Contacts
         if (_saved is not null) return _saved;
         try
         {
-            if (File.Exists(FilePath)) _saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(FilePath));
+            if (File.Exists(FilePath)) _saved = DeckUpdates.SafeFile.Load(FilePath, f => JsonSerializer.Deserialize<Saved>(File.ReadAllText(f)));
             // name order (a file from before it was kept sorted, or edited by hand)
             if (_saved is not null)
                 foreach (var id in _saved.Phones.Keys.ToList()) _saved.Phones[id] = Sorted(_saved.Phones[id]);

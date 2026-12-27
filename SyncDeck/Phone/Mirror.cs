@@ -15,19 +15,23 @@ internal static class Mirror
     /// <summary>A button of a phone notification: its place in the notification's actions, its label, and whether it takes a typed reply.</summary>
     public sealed record NoteAction(int I, string Title, bool Reply);
 
-    /// <summary>One notification as the phone sends it. Icon and Picture are PNGs in base64 (app icon; contact picture).</summary>
+    /// <summary>
+    /// One notification as the phone sends it. Icon and Picture are PNGs in base64 (app icon; contact picture). Missed: it is
+    /// about a call nobody took, from Number when the phone knows it.
+    /// </summary>
     public sealed record Note(string Key, string App, string AppName, string? Title, string? Text, long When, bool Alert,
-                              string? Icon, string? Picture, List<NoteAction>? Actions, Call? Call = null);
+                              string? Icon, string? Picture, List<NoteAction>? Actions, Call? Call = null, bool Missed = false, string? Number = null);
 
     /// <summary>
     /// A phone ringing (the note is its call notification): who's calling, their number when the phone knows it, whether it can
-    /// answer from here (CanAnswer) and send a text when declining (CanText).
+    /// answer from here (CanAnswer) and send a text when declining (CanText). Ongoing: a call in progress instead, for Lasted ms
+    /// by now (-1: nobody has picked up yet).
     /// </summary>
-    public sealed record Call(string? Number, bool CanAnswer, bool CanText);
+    public sealed record Call(string? Number, bool CanAnswer, bool CanText, bool Ongoing = false, long Lasted = -1);
 
     /// <summary>
     /// What the phone should do: "dismiss" a notification, "action" (press button Action), "reply" (Text into button Action);
-    /// for a ringing call "answer", "decline" or "text" (decline, then send Text); "dial" calls the number in Text; "photos" starts sending photos.
+    /// for a call "answer", "decline" (also hangs up) or "text" (decline, then send Text); "dial" calls the number in Text; "photos" starts sending photos.
     /// </summary>
     public sealed record Command(string Id, string Kind, string Key, int Action, string? Text);
 
@@ -60,6 +64,9 @@ internal static class Mirror
 
     /// <summary>A phone picked up these commands: (phone id, command ids, those of them it couldn't carry out). Any thread.</summary>
     public static event Action<string, IReadOnlyCollection<string>, IReadOnlyCollection<string>>? Delivered;
+
+    /// <summary>A pressed button wanted to open its app, which Android didn't let SyncDeck do on that phone: (phone id).</summary>
+    public static event Action<string>? MayNotOpen;
 
     /// <summary>A notification came or changed: (phone id, phone name, note). Any thread.</summary>
     public static event Action<string, string, Note>? Posted;
@@ -100,6 +107,7 @@ internal static class Mirror
             Title = title2,
             Text = text,
             Actions = actions,
+            Number = n.Missed ? Cut(n.Number, 40) : null,
             Call = n.Call is { } call ? call with { Number = Cut(call.Number, 40) } : null
         };
     }
@@ -165,11 +173,18 @@ internal static class Mirror
     public static void Done(string phoneId, IEnumerable<string> ids, IEnumerable<string>? failed = null)
     {
         var set = ids.ToHashSet();
+        var not = (failed ?? []).ToHashSet();
+        var shut = false;
         lock (Gate)
         {
-            if (Pending.TryGetValue(phoneId, out var list)) list.RemoveAll(x => set.Contains(x.C.Id));
+            if (Pending.TryGetValue(phoneId, out var list))
+            {
+                shut = list.Any(x => x.C.Kind == Do.Action && not.Contains(x.C.Id));
+                list.RemoveAll(x => set.Contains(x.C.Id));
+            }
         }
-        Delivered?.Invoke(phoneId, set, (failed ?? []).ToHashSet());
+        if (shut) MayNotOpen?.Invoke(phoneId);
+        Delivered?.Invoke(phoneId, set, not);
     }
 
     /// <summary>Windows' tag for a phone's notification (at most 64 characters): the same notification always gets the same one.</summary>

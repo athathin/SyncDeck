@@ -23,7 +23,7 @@ internal static class Toasts
     private static readonly object Gate = new();
     private static WinNotes.ToastNotifier? _notifier;
     /// <summary>The notifications shown (by tag), kept so their events stay wired.</summary>
-    private static readonly Dictionary<string, (WinNotes.ToastNotification Toast, string Phone, string Key)> Shown = [];
+    private static readonly Dictionary<string, (WinNotes.ToastNotification Toast, string Phone, string Key, Mirror.Note Note)> Shown = [];
 
     public static bool Ready => _notifier is not null;
 
@@ -136,11 +136,17 @@ internal static class Toasts
     {
         if (_notifier is null) return;
         var tag = Mirror.Tag(phoneId, n.Key);
+        if (n.Call is { Ongoing: true })
+        {
+            Remove(tag);   // picked up: it doesn't ring any more
+            return;
+        }
         try
         {
             var picture = Mirror.SaveImage(n.Picture, tag) ?? Mirror.SaveImage(n.Icon, "app-" + Mirror.Tag("", n.App));
             var doc = new WinXml.XmlDocument();
-            doc.LoadXml(Xml(n, phoneName, picture, round: n.Picture is not null && picture is not null, _sendIcon));
+            doc.LoadXml(Xml(n, phoneName, picture, round: n.Picture is not null && picture is not null, _sendIcon, tag));
+            n = n with { Icon = null, Picture = null };   // they are files now; the rest is kept for as long as it's shown
             var toast = new WinNotes.ToastNotification(doc)
             {
                 Tag = tag,
@@ -158,7 +164,7 @@ internal static class Toasts
             };
             lock (Gate)
             {
-                Shown[tag] = (toast, phoneId, n.Key);
+                Shown[tag] = (toast, phoneId, n.Key, n);
                 if (Shown.Count > 300) Prune();
             }
             _notifier.Show(toast);
@@ -192,6 +198,28 @@ internal static class Toasts
             Mirror.Queue(phoneId, Mirror.Do.Action, n.Key, i);
         }
         lock (Gate) Shown.Remove(tag);
+    }
+
+    /// <summary>
+    /// A reply another program on this PC took (BarDeck shows these notifications too): <paramref name="tag"/> as the
+    /// notification's own "launch" says it. False when there is nothing (any more) to reply to.
+    /// </summary>
+    public static bool Reply(string tag, string text) => Ask(tag, a => a.Reply, text);
+
+    /// <summary>The same for a button that wants no text: <paramref name="button"/> is the "i" of its arguments.</summary>
+    public static bool Press(string tag, int button) => Ask(tag, a => !a.Reply && a.I == button, null);
+
+    private static bool Ask(string tag, Func<Mirror.NoteAction, bool> which, string? text)
+    {
+        (WinNotes.ToastNotification Toast, string Phone, string Key, Mirror.Note Note) shown;
+        lock (Gate)
+        {
+            if (!Shown.TryGetValue(tag, out shown)) return false;
+        }
+        if (shown.Note.Actions?.FirstOrDefault(which) is not { } action || Status.Connected != shown.Phone) return false;
+        Mirror.Queue(shown.Phone, text is null ? Mirror.Do.Action : Mirror.Do.Reply, shown.Key, action.I, text);
+        Remove(tag);
+        return true;
     }
 
     /// <summary>Lets go of notifications Windows no longer lists (cleared from the list, or timed out of it). Under the lock.</summary>
@@ -232,12 +260,18 @@ internal static class Toasts
         return result;
     }
 
-    /// <summary>The notification's XML: title, text, "App · Phone", the picture, buttons, and a reply box when one button takes a reply.</summary>
-    public static string Xml(Mirror.Note n, string phoneName, string? picture, bool round, string? sendIcon = null)
+    /// <summary>
+    /// The notification's XML: title, text, "App · Phone", the picture, buttons, and a reply box when one button takes a reply.
+    /// Its "launch" also tells other programs that show it what can be done: t (for --reply and --press), reply=1, missed=1, call=number.
+    /// </summary>
+    public static string Xml(Mirror.Note n, string phoneName, string? picture, bool round, string? sendIcon = null, string? tag = null)
     {
         if (n.Call is { } call) return CallXml(n, call, phoneName, picture, sendIcon);
         var x = new StringBuilder();
-        x.Append("<toast launch=\"act=open\"");
+        var launch = "act=open";
+        if (tag is not null) launch += "&t=" + tag + (n.Actions?.Any(a => a.Reply) == true ? "&reply=1" : "");
+        if (n.Missed) launch += "&missed=1" + (n.Number is null ? "" : "&call=" + Uri.EscapeDataString(n.Number));
+        x.Append("<toast launch=\"").Append(E(launch)).Append('"');
         if (n.When > 0) x.Append(" displayTimestamp=\"").Append(DateTimeOffset.FromUnixTimeMilliseconds(n.When).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ")).Append('"');
         x.Append("><visual><binding template=\"ToastGeneric\">");
         x.Append("<text hint-maxLines=\"1\">").Append(E(n.Title ?? n.AppName)).Append("</text>");

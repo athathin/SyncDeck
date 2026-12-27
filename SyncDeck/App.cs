@@ -17,6 +17,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (FolderWindow.Asked(args)) return 0;
         Updater.Init("SyncDeck", Paths.Data, args, enabled: Environment.GetEnvironmentVariable("SYNCDECK_DATA") is not { Length: > 0 });
 
         if (args.Contains("--quit", StringComparer.OrdinalIgnoreCase)) { QuitRunning(); return 0; }
@@ -24,6 +25,9 @@ internal static class Program
         // "SyncDeck.exe --send <file>…" (Explorer's "Send to phone", once per picked file)
         var sendIndex = Array.FindIndex(args, a => a.Equals("--send", StringComparison.OrdinalIgnoreCase));
         var toSend = sendIndex >= 0 ? args.Skip(sendIndex + 1).Where(a => !a.StartsWith("--")).ToList() : [];
+
+        var asked = Asked.Is(args);   // "--dial <number>", "--answer", "--decline", "--reply <tag> <text>", "--press <tag> <button>"
+        if (asked) Asked.Leave(args);
 
         // one SyncDeck per Windows user and data folder: a second start hands its files over (or brings the window up)
         var key = Environment.GetEnvironmentVariable("SYNCDECK_DATA") is { Length: > 0 } data
@@ -37,12 +41,12 @@ internal static class Program
         if (!first)
         {
             if (toSend.Count > 0) App.HandOver(toSend);
-            else show.Set();
+            else if (!asked) show.Set();
             return 0;
         }
         try
         {
-            var hidden = args.Contains("--tray", StringComparer.OrdinalIgnoreCase) || toSend.Count > 0;
+            var hidden = asked || args.Contains("--tray", StringComparer.OrdinalIgnoreCase) || toSend.Count > 0;
             new App(hidden, show, toSend).Run();
         }
         finally { mutex.ReleaseMutex(); }
@@ -104,7 +108,7 @@ internal sealed class App : Application
         base.OnStartup(e);
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("pack://application:,,,/SyncDeck;component/Theme.xaml") });
         // a new version installs first (and restarts as it); otherwise the start goes on
-        Updater.Start(this, e.Args, quiet: _startHidden, then: Begin);
+        Updater.Start(this, Asked.Rest(e.Args), quiet: _startHidden, then: Begin);
     }
 
     private void Begin()
@@ -146,6 +150,7 @@ internal sealed class App : Application
 
         CreateTray();
         Folders.StartWatching();
+        Phone.Status.Start();
         Phone.Server.Start();
         Phone.Server.Received += (phone, files) => Dispatcher.BeginInvoke(() => Arrived(phone, files));
         Phone.Server.Delivered += (phone, files) => Dispatcher.BeginInvoke(() => Delivered(phone, files));
@@ -155,6 +160,9 @@ internal sealed class App : Application
         Updater.AfterStart(() => _window, quit: Quit);
         WatchForQuit();
         WatchForSends();
+        Asked.Watch(Dispatcher, Do);
+        Phone.Mirror.MayNotOpen += _ => Dispatcher.BeginInvoke(() => Note("The phone has to allow that button",
+            "It opens an app. On the phone: SyncDeck › Settings › Notifications & calls › Allow."));
         if (_firstSend.Count > 0) Dispatcher.BeginInvoke(() => QueueForPhone(_firstSend), DispatcherPriority.ApplicationIdle);
 
         Folders.Changed += () => Dispatcher.BeginInvoke(UpdateTray);
@@ -179,6 +187,7 @@ internal sealed class App : Application
     private void Tick()
     {
         UpdateTray();
+        Phone.Status.Write();
         if (DateTime.UtcNow - _lastPurge < TimeSpan.FromHours(6)) return;
         _lastPurge = DateTime.UtcNow;
         var days = Store.Current.BinDays;
@@ -187,6 +196,31 @@ internal sealed class App : Application
             try { Bin.Purge(days); Phone.PhonePhotos.Purge(); }
             catch (Exception e) { Log.Write(e, "Bin purge"); }
         });
+    }
+
+    /// <summary>What BarDeck asks for: an answer to the call coming in, the end of the one in progress, a reply, a pressed button, or a call.</summary>
+    private void Do(string[] args)
+    {
+        string Rest(int from) => string.Join(' ', args.Skip(from)).Trim();
+        switch (args[0].ToLowerInvariant())
+        {
+            case "--answer" when Phone.Status.Call is { Rings: true } call:
+                Phone.Mirror.Queue(call.PhoneId, Phone.Mirror.Do.Answer, call.Key);
+                break;
+            case "--decline" when Phone.Status.Call is { } call:
+                Phone.Mirror.Queue(call.PhoneId, Phone.Mirror.Do.Decline, call.Key);
+                break;
+            case "--reply" when Rest(2) is { Length: > 0 } text && !Toasts.Reply(args[1], text):
+                Note("The reply was not sent", "That message isn't on the phone any more, or the phone is not connected.");
+                break;
+            case "--press" when args.Length > 2 && int.TryParse(args[2], out var button) && !Toasts.Press(args[1], button):
+                Note("That was not done", "The notification isn't on the phone any more, or the phone is not connected.");
+                break;
+            case "--dial" when Rest(1) is { Length: > 0 } number:
+                if (Phone.Status.Connected is { } phone) Phone.Mirror.Queue(phone, Phone.Mirror.Do.Dial, "", -1, number);
+                else Note("The phone isn't connected", "It has to be on the home Wi-Fi with \"Stay connected\" on to call from here.");
+                break;
+        }
     }
 
     // ---------- the tray ----------
@@ -446,6 +480,7 @@ internal sealed class App : Application
         _exiting = true;
         _clock.Stop();
         Phone.Server.Stop();
+        Phone.Status.Stop();
         if (Toasts.Ready) Toasts.ClearAll();
         Folders.StopWatching();
         if (_clipboardWindow is not null)
@@ -482,7 +517,7 @@ internal sealed class App : Application
     {
         try
         {
-            if (File.Exists(file)) Process.Start("explorer.exe", $"/select,\"{file}\"");
+            if (File.Exists(file)) FolderWindow.Show(file);
             else OpenFolder(Path.GetDirectoryName(file)!);
         }
         catch (Exception e) { Log.Write(e, "Show in folder"); }

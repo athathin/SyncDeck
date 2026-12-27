@@ -38,6 +38,7 @@ namespace SyncDeck.Phone;
 ///   POST   /api/notify { key, app, appName, title, text, when, alert, icon, picture, actions }   a phone notification
 ///   POST   /api/notify/remove { key }   POST /api/notify/clear   (gone on the phone)
 ///   POST   /api/contacts { contacts: [{ name, numbers: [{ n, label }] }] }   the phone's contacts, for calling from the PC
+///   POST   /api/calls { calls: [{ name, number, kind, at }] }   the phone's last calls, the newest first; kind: in, out, missed or declined
 ///   POST   /api/notify/done { ids, failed }                 commands from the state (dismiss / action / reply) the phone carried out
 ///   POST   /api/photos { photos: [{ id, name, s, m, t, v, d }] }   the phone's photos, while the Photos page is open
 ///   GET    /api/photos/next                         → { go, asks: [{ id, kind, photo }] }   what the page wants (waits up to 25 s)
@@ -208,6 +209,7 @@ internal sealed class Server : IAsyncDisposable
         {
             Phones.Remove(Caller(c).Id);
             Contacts.Forget(Caller(c).Id);
+            Status.Forget(Caller(c).Id);
             return Ok(c, new { ok = true });
         });
         app.MapGet("/api/state", StateAsync);
@@ -262,6 +264,11 @@ internal sealed class Server : IAsyncDisposable
                 return;
             }
             Contacts.Replace(Caller(c).Id, list);
+            await Ok(c, new { ok = true });
+        });
+        app.MapPost("/api/calls", async (HttpContext c) =>
+        {
+            if (await Body<CallsBody>(c) is { Calls: { } list }) Status.Recent(Caller(c).Id, list);
             await Ok(c, new { ok = true });
         });
         app.MapPost("/api/notify/done", async (HttpContext c) =>
@@ -398,7 +405,7 @@ internal sealed class Server : IAsyncDisposable
     public sealed record ClipView(string Id, string Text, string From, long At);
     public sealed record StateView(string Rev, string Pc, string? Version, bool Paused, bool ShareClipboard,
                                    List<FolderView> Folders, ClipView? Clip, List<WaitingView> Waiting,
-                                   bool Notifications, bool Calls, List<Mirror.Command> Commands);
+                                   bool Notifications, bool Calls, bool OngoingCalls, bool RecentCalls, List<Mirror.Command> Commands);
 
     /// <summary>What the phone needs to know now; its revision is a hash of all of it.</summary>
     public static StateView State(string phoneId)
@@ -423,13 +430,15 @@ internal sealed class Server : IAsyncDisposable
         foreach (var w in waiting) key.Append(w.Id).Append(',');
         var rev = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key.ToString())))[..16].ToLowerInvariant();
         return new StateView(rev, Environment.MachineName, typeof(Server).Assembly.GetName().Version?.ToString(3), s.Paused, s.ShareClipboard, folders, clip, waiting,
-                             notes, calls, commands);
+                             notes, calls, OngoingCalls: calls, RecentCalls: calls, commands);
     }
 
     private async Task StateAsync(HttpContext c)
     {
         var phone = Caller(c);
         var wait = c.Request.Query["wait"].ToString();
+        using var asking = Status.Asking(phone.Id, c.Request.Query["battery"].ToString(), c.Request.Query["charging"].ToString());
+        var changed = Hub.Next;   // (taken before looking: a change in between still wakes this)
         var now = State(phone.Id);
         if (wait.Length > 0 && wait == now.Rev)
         {
@@ -437,7 +446,6 @@ internal sealed class Server : IAsyncDisposable
             using var gone = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token, c.RequestAborted);
             while (DateTime.UtcNow < until)
             {
-                var changed = Hub.Next;
                 var left = until - DateTime.UtcNow;
                 if (left <= TimeSpan.Zero) break;
                 try { await Task.WhenAny(changed, Task.Delay(left, gone.Token)); }
@@ -453,6 +461,7 @@ internal sealed class Server : IAsyncDisposable
                     await Fail(c, 401, "This phone isn't paired with SyncDeck on this PC.");
                     return;
                 }
+                changed = Hub.Next;
                 now = State(phone.Id);
                 if (now.Rev != wait) break;
             }
@@ -836,6 +845,7 @@ internal sealed class Server : IAsyncDisposable
 
     private sealed record KeyBody(string? Key);
     private sealed record IdsBody(List<string>? Ids, List<string>? Failed);
+    private sealed record CallsBody(List<Status.Past>? Calls);
     private sealed record ContactsBody(List<Contacts.Contact>? Contacts);
 
     private static async Task NotifyFromPhone(HttpContext c)

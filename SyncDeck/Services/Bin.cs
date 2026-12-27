@@ -133,7 +133,7 @@ internal static class Bin
     private static List<BinItem> Load()
     {
         if (_items is not null) return _items;
-        try { _items = File.Exists(Paths.BinIndex) ? JsonSerializer.Deserialize<List<BinItem>>(File.ReadAllText(Paths.BinIndex)) : null; }
+        try { _items = File.Exists(Paths.BinIndex) ? DeckUpdates.SafeFile.Load(Paths.BinIndex, f => JsonSerializer.Deserialize<List<BinItem>>(File.ReadAllText(f))) : null; }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { Log.Write(e, "Bin index"); }
         return _items ??= [];
     }

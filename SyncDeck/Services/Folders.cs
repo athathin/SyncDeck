@@ -300,12 +300,11 @@ internal static class Folders
         if (_all is not null) return _all;
         try
         {
-            _all = File.Exists(Paths.Folders) ? JsonSerializer.Deserialize<List<SyncFolder>>(File.ReadAllText(Paths.Folders)) : null;
+            _all = File.Exists(Paths.Folders) ? DeckUpdates.SafeFile.Load(Paths.Folders, f => JsonSerializer.Deserialize<List<SyncFolder>>(File.ReadAllText(f))) : null;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException)
         {
             Log.Write(e, "Folders");
-            try { File.Copy(Paths.Folders, Paths.Folders + ".broken-" + DateTime.Now.ToString("yyyyMMdd-HHmmss")); } catch { }
             _all = null;
         }
         return _all ??= [];
